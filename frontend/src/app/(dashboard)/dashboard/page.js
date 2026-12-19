@@ -7,6 +7,7 @@ import { apiRequest } from "@/lib/api";
 import StatCard from "@/components/StatCard";
 import BookCard from "@/components/BookCard";
 import BookFormModal from "@/components/BookFormModal";
+import BookFilters from "@/components/BookFilters";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -17,6 +18,8 @@ export default function DashboardPage() {
   const [error, setError] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editingBook, setEditingBook] = useState(null);
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [tagFilter, setTagFilter] = useState("All");
 
   useEffect(() => {
     if (!loading && !user) {
@@ -81,6 +84,11 @@ export default function DashboardPage() {
     setEditingBook(null);
   };
 
+  const clearFilters = () => {
+    setStatusFilter("All");
+    setTagFilter("All");
+  };
+
   if (loading || !user) {
     return (
       <main className="flex min-h-screen items-center justify-center">
@@ -93,6 +101,16 @@ export default function DashboardPage() {
   const wantToRead = books.filter((b) => b.status === "Want to Read").length;
   const reading = books.filter((b) => b.status === "Reading").length;
   const completed = books.filter((b) => b.status === "Completed").length;
+
+  const allTags = [...new Set(books.flatMap((b) => b.tags))].sort();
+  const activeTag = allTags.includes(tagFilter) ? tagFilter : "All";
+  const isFiltering = statusFilter !== "All" || activeTag !== "All";
+
+  const visibleBooks = books.filter((b) => {
+    const statusMatches = statusFilter === "All" || b.status === statusFilter;
+    const tagMatches = activeTag === "All" || b.tags.includes(activeTag);
+    return statusMatches && tagMatches;
+  });
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-10">
@@ -129,6 +147,18 @@ export default function DashboardPage() {
           </button>
         </div>
 
+        {books.length > 0 && (
+          <BookFilters
+            statusFilter={statusFilter}
+            onStatusChange={setStatusFilter}
+            tagFilter={activeTag}
+            onTagChange={setTagFilter}
+            tags={allTags}
+            onClear={clearFilters}
+            isFiltering={isFiltering}
+          />
+        )}
+
         {error && <p className="mt-4 text-sm text-danger">{error}</p>}
 
         {booksLoading ? (
@@ -137,9 +167,13 @@ export default function DashboardPage() {
           <p className="mt-4 text-sm text-muted">
             Your shelf is empty. Click &quot;Add book&quot; to start.
           </p>
+        ) : visibleBooks.length === 0 ? (
+          <p className="mt-4 text-sm text-muted">
+            No books match these filters.
+          </p>
         ) : (
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {books.map((book) => (
+            {visibleBooks.map((book) => (
               <BookCard
                 key={book._id}
                 book={book}
